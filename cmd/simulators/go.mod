@@ -1,6 +1,6 @@
 module github.com/diadata-org/decentral-feeder/cmd/simulators
 
-go 1.23.4
+go 1.26.11
 
 replace github.com/gogo/protobuf => github.com/regen-network/protobuf v1.3.3-alpha.regen.1
 
