@@ -20,6 +20,8 @@ permissions:
 jobs:
   push_image_and_deploy:
     runs-on: ubuntu-latest
+    # The lumina-infra App key is only available in this environment.
+    environment: lumina-infra-release
     # Serialize all jobs pushing to lumina-infra (testnet deploy runs and
     # this pipeline race on the same branch otherwise)
     concurrency:
