@@ -114,11 +114,22 @@ jobs:
             echo "Pushed image: ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}"
           fi
 
+      # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
+      - name: Create lumina-infra app token
+        id: lumina-infra-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.LUMINA_INFRA_APP_ID }}
+          private-key: ${{ secrets.LUMINA_INFRA_APP_KEY }}
+          owner: diadata-org
+          repositories: lumina-infra
+          permission-contents: write
+
       - name: Checkout lumina-infra repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: diadata-org/lumina-infra
-          token: ${{ secrets.LUMINA_INFRA_PAT }}
+          token: ${{ steps.lumina-infra-token.outputs.token }}
           path: lumina-infra
 
       - name: Update AWS testnet feeder values and push to lumina-infra
