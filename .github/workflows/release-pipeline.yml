@@ -17,6 +17,8 @@ jobs:
     steps:
       # Checkout the repository
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       # Get release tag
       - name: Get Release Tag
@@ -87,7 +89,7 @@ jobs:
             ${{ !contains(env.SEMVER_TAG, '-') && 'diadata/decentralized-feeder:latest' || '' }}
             ${{ !contains(env.SEMVER_TAG, '-') && 'diadata/decentralized-feeder:scraper-latest' || '' }}
           cache-from: type=registry,ref=diadata/decentralized-feeder:buildcache
-          cache-to: type=registry,ref=diadata/decentralized-feeder:buildcache,mode=max
+          cache-to: type=registry,ref=diadata/decentralized-feeder:buildcache,mode=min
 
       # Logout and cleanup
       - name: Logout and cleanup

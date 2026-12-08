@@ -1,0 +1,6 @@
+# Keep VCS metadata, CI config and checked-out sibling repos out of the build context.
+# Pipelines may check out lumina-infra into ./lumina-infra; it must never be
+# copied into an image or build cache.
+.git
+.github
+lumina-infra
