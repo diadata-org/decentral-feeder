@@ -246,6 +246,13 @@
             "Decimals": 8
         },
         {
+            "Symbol": "KAS",
+            "Exchange": "ByBit",
+            "Blockchain": "Kaspa",
+            "Address": "0x0000000000000000000000000000000000000000",
+            "Decimals": 8
+        },
+        {
             "Symbol": "LDO",
             "Exchange": "ByBit",
             "Blockchain": "Ethereum",

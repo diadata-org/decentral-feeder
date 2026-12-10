@@ -173,6 +173,10 @@
             "WatchDogDelay": 600
         },
         {
+            "Pair": "KAS-USD",
+            "WatchDogDelay": 300
+        },
+        {
             "Pair": "KTA-USD",
             "WatchDogDelay": 300
         },

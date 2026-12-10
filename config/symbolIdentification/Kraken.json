@@ -329,6 +329,13 @@
             "Decimals": 18
         },
         {
+            "Symbol": "KAS",
+            "Exchange": "Kraken",
+            "Blockchain": "Kaspa",
+            "Address": "0x0000000000000000000000000000000000000000",
+            "Decimals": 8
+        },
+        {
             "Symbol": "KERNEL",
             "Exchange": "Kraken",
             "Blockchain": "Ethereum",

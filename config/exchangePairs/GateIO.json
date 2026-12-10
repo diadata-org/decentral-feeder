@@ -185,6 +185,10 @@
             "WatchDogDelay": 600
         },
         {
+            "Pair": "KAS-USDT",
+            "WatchDogDelay": 300
+        },
+        {
             "Pair": "KERNEL-USDT",
             "WatchDogDelay": 2700
         },
