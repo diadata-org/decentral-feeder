@@ -38,24 +38,25 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2
 
-      # Build and Tag Docker images for AWS ECR
-      - name: Build and Tag Docker images
+      # Build and push to AWS ECR. ECR tags are immutable, so an image that is
+      # already there (e.g. from an earlier attempt of this run) is skipped.
+      - name: Build and push images to AWS ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ env.RELEASE_TAG }}
         run: |
-          docker build -f build/Dockerfile-luminaScraperFeeder -t ${ECR_REGISTRY}/lumina/decentralized-feeder:${{ env.RELEASE_TAG }} .
-          docker build -f build/Dockerfile-luminaSimulationFeeder -t ${ECR_REGISTRY}/lumina/simulation-feeder:${{ env.RELEASE_TAG }} .
-
-      - name: Push images to AWS ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-        run: |
-          docker push ${ECR_REGISTRY}/lumina/decentralized-feeder:${{ env.RELEASE_TAG }}
-          docker push ${ECR_REGISTRY}/lumina/simulation-feeder:${{ env.RELEASE_TAG }}
-
-          echo "Pushed images to AWS ECR:"
-          echo "  ${ECR_REGISTRY}/lumina/decentralized-feeder:${{ env.RELEASE_TAG }}"
-          echo "  ${ECR_REGISTRY}/lumina/simulation-feeder:${{ env.RELEASE_TAG }}"
+          build_and_push() {
+            IMAGE="${ECR_REGISTRY}/$2:${IMAGE_TAG}"
+            if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+              echo "$IMAGE already exists in ECR, skipping build and push"
+              return
+            fi
+            docker build -f "$1" -t "$IMAGE" .
+            docker push "$IMAGE"
+            echo "Pushed $IMAGE"
+          }
+          build_and_push build/Dockerfile-luminaScraperFeeder lumina/decentralized-feeder
+          build_and_push build/Dockerfile-luminaSimulationFeeder lumina/simulation-feeder
 
       # Set up Docker Buildx
       - name: Set up Docker Buildx

@@ -29,31 +29,14 @@ jobs:
     steps:
       # Checkout the repository
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       # Get Short Commit Hash for the latest commit in master
       - name: Get Short Commit Hash
         run: |
           COMMIT_HASH=$(git rev-parse --short HEAD)
           echo "COMMIT_HASH=$COMMIT_HASH" >> $GITHUB_ENV
-
-      # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
-      - name: Create lumina-infra app token
-        id: lumina-infra-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.LUMINA_INFRA_APP_ID }}
-          private-key: ${{ secrets.LUMINA_INFRA_APP_KEY }}
-          owner: diadata-org
-          repositories: lumina-infra
-          permission-contents: write
-
-      # Checkout the lumina-infra repository
-      - name: Checkout lumina-infra repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: diadata-org/lumina-infra
-          token: ${{ steps.lumina-infra-token.outputs.token }}
-          path: lumina-infra
 
       # Configure AWS credentials and push to ECR
       - name: Configure AWS credentials
@@ -67,26 +50,44 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2
 
-      # Build and Tag Docker images for AWS ECR
-      - name: Build and Tag Docker images
+      # Build and push to AWS ECR. ECR tags are immutable, so an image that is
+      # already there (e.g. from an earlier attempt of this run) is skipped.
+      - name: Build and push images to AWS ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
         run: |
-          docker build -f build/Dockerfile-luminaScraperFeeder -t ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG} .
-          docker build -f build/Dockerfile-luminaSimulationFeeder -t ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG} .
+          build_and_push() {
+            IMAGE="${ECR_REGISTRY}/$2:${IMAGE_TAG}"
+            if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+              echo "$IMAGE already exists in ECR, skipping build and push"
+              return
+            fi
+            docker build -f "$1" -t "$IMAGE" .
+            docker push "$IMAGE"
+            echo "Pushed $IMAGE"
+          }
+          build_and_push build/Dockerfile-luminaScraperFeeder lumina/decentralized-feeder
+          build_and_push build/Dockerfile-luminaSimulationFeeder lumina/simulation-feeder
 
-      - name: Push images to AWS ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
-        run: |
-          docker push ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG}
-          docker push ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}
+      # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
+      - name: Create lumina-infra app token
+        id: lumina-infra-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.LUMINA_INFRA_APP_ID }}
+          private-key: ${{ secrets.LUMINA_INFRA_APP_KEY }}
+          owner: diadata-org
+          repositories: lumina-infra
+          permission-contents: write
 
-          echo "Pushed images to AWS ECR:"
-          echo "  ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG}"
-          echo "  ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}"
+      # lumina-infra is only checked out after all image builds are done
+      - name: Checkout lumina-infra repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: diadata-org/lumina-infra
+          token: ${{ steps.lumina-infra-token.outputs.token }}
+          path: lumina-infra
 
       # Update AWS mainnet feeder image tags in lumina-infra
       - name: Update AWS mainnet feeder values and push to lumina-infra
@@ -118,7 +119,18 @@ jobs:
             git add helmcharts/decentral-feeders-aws/002-scraper-mainnet-aws/values.yaml
             git add helmcharts/decentral-feeders-aws/003-scraper-mainnet-aws/values.yaml
             git commit -m "Deploy AWS mainnet feeders (002, 003): commit-hash-${{ env.COMMIT_HASH }}"
-            git push origin HEAD:master
+            for attempt in 1 2 3 4 5; do
+              if git push origin HEAD:master; then
+                break
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::Push to lumina-infra still rejected after 5 attempts"
+                exit 1
+              fi
+              echo "Push rejected (lumina-infra master moved), rebasing and retrying (attempt $attempt)"
+              sleep $((attempt * 5))
+              git pull --rebase origin master
+            done
             echo "Pushed updates to lumina-infra. ArgoCD will sync AWS mainnet feeders automatically."
           else
             echo "No changes to commit"

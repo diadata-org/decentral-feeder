@@ -33,6 +33,8 @@ jobs:
         module: [cmd/scrapers, cmd/simulators]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -62,6 +64,8 @@ jobs:
       queue: max
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       - name: Get Short Commit Hash
         run: |
@@ -91,28 +95,26 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2
 
-      - name: Build and Tag Docker images
+      # ECR tags are immutable, so an image that is already there is skipped
+      - name: Build and push images to AWS ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
         run: |
+          build_and_push() {
+            IMAGE="${ECR_REGISTRY}/$2:${IMAGE_TAG}"
+            if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+              echo "$IMAGE already exists in ECR, skipping build and push"
+              return
+            fi
+            docker build -f "$1" -t "$IMAGE" .
+            docker push "$IMAGE"
+            echo "Pushed image: $IMAGE"
+          }
           if [[ "${{ env.DEPLOY_TARGET }}" == "scrapers-1" || "${{ env.DEPLOY_TARGET }}" == "scrapers-2" ]]; then
-            docker build -f build/Dockerfile-luminaScraperFeeder -t ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG} .
+            build_and_push build/Dockerfile-luminaScraperFeeder lumina/decentralized-feeder
           elif [ "${{ env.DEPLOY_TARGET }}" == "simulators" ]; then
-            docker build -f build/Dockerfile-luminaSimulationFeeder -t ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG} .
-          fi
-
-      - name: Push images to AWS ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
-        run: |
-          if [[ "${{ env.DEPLOY_TARGET }}" == "scrapers-1" || "${{ env.DEPLOY_TARGET }}" == "scrapers-2" ]]; then
-            docker push ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG}
-            echo "Pushed image: ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG}"
-          elif [ "${{ env.DEPLOY_TARGET }}" == "simulators" ]; then
-            docker push ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}
-            echo "Pushed image: ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}"
+            build_and_push build/Dockerfile-luminaSimulationFeeder lumina/simulation-feeder
           fi
 
       # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
@@ -172,7 +174,18 @@ jobs:
           if ! git diff --quiet; then
             git add helmcharts/decentral-feeders-aws/
             git commit -m "Deploy decentral-feeders (${{ env.DEPLOY_TARGET }}) to testnet (commit-hash-${{ env.COMMIT_HASH }})"
-            git push origin HEAD:master
+            for attempt in 1 2 3 4 5; do
+              if git push origin HEAD:master; then
+                break
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::Push to lumina-infra still rejected after 5 attempts"
+                exit 1
+              fi
+              echo "Push rejected (lumina-infra master moved), rebasing and retrying (attempt $attempt)"
+              sleep $((attempt * 5))
+              git pull --rebase origin master
+            done
             echo "Pushed updates to lumina-infra. ArgoCD will sync ${{ env.DEPLOY_TARGET }} testnet feeders automatically."
           else
             echo "No changes to commit"
