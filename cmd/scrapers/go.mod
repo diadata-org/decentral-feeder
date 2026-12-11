@@ -1,9 +1,9 @@
 module github.com/diadata-org/decentral-feeder/cmd/scrapers
 
-go 1.24.0
+go 1.26.11
 
 require (
-	github.com/diadata-org/lumina-library v1.0.8
+	github.com/diadata-org/lumina-library v1.0.11
 	github.com/sirupsen/logrus v1.9.3
 )
 
