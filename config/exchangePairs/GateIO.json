@@ -185,6 +185,10 @@
             "WatchDogDelay": 600
         },
         {
+            "Pair": "KAS-USDT",
+            "WatchDogDelay": 300
+        },
+        {
             "Pair": "KERNEL-USDT",
             "WatchDogDelay": 2700
         },
@@ -339,6 +343,10 @@
         {
             "Pair": "SOMI-USDT",
             "WatchDogDelay": 7200
+        },
+        {
+            "Pair": "SPA-USDT",
+            "WatchDogDelay": 2400
         },
         {
             "Pair": "SPX-USDT",

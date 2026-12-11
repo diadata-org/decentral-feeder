@@ -20,6 +20,7 @@ permissions:
 jobs:
   push_image_and_deploy:
     runs-on: ubuntu-latest
+    environment: lumina-infra-release
     # Serialize all jobs pushing to lumina-infra (testnet deploy runs and
     # this pipeline race on the same branch otherwise)
     concurrency:
@@ -35,12 +36,23 @@ jobs:
           COMMIT_HASH=$(git rev-parse --short HEAD)
           echo "COMMIT_HASH=$COMMIT_HASH" >> $GITHUB_ENV
 
+      # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
+      - name: Create lumina-infra app token
+        id: lumina-infra-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.LUMINA_INFRA_APP_ID }}
+          private-key: ${{ secrets.LUMINA_INFRA_APP_KEY }}
+          owner: diadata-org
+          repositories: lumina-infra
+          permission-contents: write
+
       # Checkout the lumina-infra repository
       - name: Checkout lumina-infra repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: diadata-org/lumina-infra
-          token: ${{ secrets.LUMINA_INFRA_PAT }}
+          token: ${{ steps.lumina-infra-token.outputs.token }}
           path: lumina-infra
 
       # Configure AWS credentials and push to ECR
@@ -114,55 +126,7 @@ jobs:
 
           cd ..
 
-      # Install kubectl
-      - name: Install kubectl
-        run: |
-          curl -LO "https://storage.googleapis.com/kubernetes-release/release/$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)/bin/linux/amd64/kubectl"
-          chmod +x ./kubectl
-          sudo mv ./kubectl /usr/local/bin/kubectl
-
-      - name: Civo Cluster kubectl config
-        env:
-          TOKEN: ${{ secrets.K8S_SERVICE_ACCOUNT_TOKEN_CIVO }}
-          CLUSTER_NAME: ${{ secrets.K8s_CLUSTER_NAME_CIVO }}
-          CONTEXT: ${{ secrets.K8s_CONTEXT_CIVO }}
-          API_SERVER:  ${{ secrets.K8S_API_SERVER_CIVO }}
-          KUBE_CA_CERT_BASE64: ${{ secrets.KUBE_CA_CERT_BASE64_CIVO }}
-          SERVICE_ACCOUNT: ${{ secrets.K8S_SA }}
-        run: |
-          TOKEN=$(echo "$TOKEN" | tr -d '\n')
-          echo "$KUBE_CA_CERT_BASE64" | base64 --decode > /tmp/ca.pem
-          kubectl config set-cluster "$CLUSTER_NAME" \
-            --server="$API_SERVER" \
-            --certificate-authority=/tmp/ca.pem
-          kubectl config set-credentials $SERVICE_ACCOUNT --token="$TOKEN"
-          kubectl config set-context $CONTEXT --cluster="$CLUSTER_NAME" --user=$SERVICE_ACCOUNT
-          kubectl config use-context $CONTEXT
-
-      # Civo Testnet Scraper
-      - name: Helm upgrade/install scraper feeders to Civo Cluster
-        run: |
-          echo "Deploying scraper feeder 005"
-          cd lumina-infra/helmcharts/decentral-feeders/005-scraper-testnet-civo
-          helm upgrade --install -n dia-lumina \
-            --set repository.tag="commit-hash-${{ env.COMMIT_HASH }}" \
-            005-scraper-testnet .
-          cd -
-
-          echo "Deploying scraper feeder 006"
-          cd lumina-infra/helmcharts/decentral-feeders/006-scraper-testnet-civo
-          helm upgrade --install -n dia-lumina \
-            --set repository.tag="commit-hash-${{ env.COMMIT_HASH }}" \
-            006-scraper-testnet .
-          cd -
-
-          # Clean up CA certificate
-          if [ -f /tmp/ca.pem ]; then shred -u /tmp/ca.pem; fi
-
       # Cleanup the cloned repository
       - name: Cleanup cloned repository
         run: |
           rm -rf lumina-infra
-          if [ -f /tmp/ca.pem ]; then
-            shred -u /tmp/ca.pem
-          fi

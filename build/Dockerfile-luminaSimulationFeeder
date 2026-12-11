@@ -1,11 +1,5 @@
 FROM golang:1.26.11 as build
 
-ARG GITHUB_TOKEN
-
-RUN git config --global --add url."https://${GITHUB_TOKEN}":@github.com/diadata-org/diaprotocol.insteadOf "https://github.com/diadata-org/diaprotocol"
-
-ENV GOPRIVATE=github.com/diadata-org/diaprotocol
-
 WORKDIR $GOPATH/src/diadata-org/decentral-feeder
 COPY ./cmd/simulators ./ 
 
