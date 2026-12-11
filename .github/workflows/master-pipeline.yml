@@ -35,6 +35,7 @@ jobs:
         run: |
           COMMIT_HASH=$(git rev-parse --short HEAD)
           echo "COMMIT_HASH=$COMMIT_HASH" >> $GITHUB_ENV
+          echo "IMAGE_TAG=commit-hash-${COMMIT_HASH}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> $GITHUB_ENV
 
       # Short-lived token from the lumina-infra GitHub App, limited to lumina-infra contents
       - name: Create lumina-infra app token
@@ -71,7 +72,7 @@ jobs:
       - name: Build and Tag Docker images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
         run: |
           docker build -f build/Dockerfile-luminaScraperFeeder -t ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG} .
           docker build -f build/Dockerfile-luminaSimulationFeeder -t ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG} .
@@ -79,7 +80,7 @@ jobs:
       - name: Push images to AWS ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: commit-hash-${{ env.COMMIT_HASH }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
         run: |
           docker push ${ECR_REGISTRY}/lumina/decentralized-feeder:${IMAGE_TAG}
           docker push ${ECR_REGISTRY}/lumina/simulation-feeder:${IMAGE_TAG}
@@ -92,6 +93,7 @@ jobs:
       - name: Update AWS mainnet feeder values and push to lumina-infra
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
         run: |
           cd lumina-infra
 
@@ -105,7 +107,7 @@ jobs:
             if [ -f "$VALUES_FILE" ]; then
               echo "Updating mainnet scraper: $VALUES_FILE"
               sed -i "s|image: [^,]*|image: ${ECR_REGISTRY}/lumina/decentralized-feeder|" "$VALUES_FILE"
-              sed -i "s|tag: [^}]*|tag: commit-hash-${{ env.COMMIT_HASH }}|" "$VALUES_FILE"
+              sed -i "s|tag: [^}]*|tag: ${IMAGE_TAG}|" "$VALUES_FILE"
             fi
           done
 
@@ -117,7 +119,7 @@ jobs:
           if ! git diff --quiet; then
             git add helmcharts/decentral-feeders-aws/002-scraper-mainnet-aws/values.yaml
             git add helmcharts/decentral-feeders-aws/003-scraper-mainnet-aws/values.yaml
-            git commit -m "Deploy AWS mainnet feeders (002, 003): commit-hash-${{ env.COMMIT_HASH }}"
+            git commit -m "Deploy AWS mainnet feeders (002, 003): ${IMAGE_TAG}"
             git push origin HEAD:master
             echo "Pushed updates to lumina-infra. ArgoCD will sync AWS mainnet feeders automatically."
           else
