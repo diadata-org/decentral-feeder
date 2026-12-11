@@ -212,15 +212,17 @@ To report bugs or suggest enhancements, you can create a [Github Issue](https://
 
 ## CI/CD Workflows
 
-### Pull Request Pipeline
-
 | Trigger | Workflow | Action |
 |---------|----------|--------|
 | PR opened/updated | pr-pipeline | Lint only |
-| Label `deploy-testnet-scrapers-1` | pr-deploy-testnet | Build + deploy feeders 001, 004 |
-| Label `deploy-testnet-scrapers-2` | pr-deploy-testnet | Build + deploy feeders 007, 008, 009 |
-| Label `deploy-testnet-simulators` | pr-deploy-testnet | Build + deploy feeders 101, 102, 103 |
-| Release published | release-pipeline | Push to AWS ECR + Docker Hub |
+| Label `deploy-testnet-scrapers-1` | pr-deploy-testnet | Build `commit-hash-<sha>`, update testnet feeders 001, 004 |
+| Label `deploy-testnet-scrapers-2` | pr-deploy-testnet | Build `commit-hash-<sha>`, update testnet feeders 007, 008, 009 |
+| Label `deploy-testnet-simulators` | pr-deploy-testnet | Build `commit-hash-<sha>`, update testnet feeders 101, 102, 103 |
+| Manual run (Actions tab) | pr-deploy-testnet | Same as the labels, for the chosen target and branch |
+| Merge to master | master-pipeline | Build `commit-hash-<sha>`, update mainnet feeders 002, 003 |
+| Release `vX.Y.Z` published | release-pipeline | Push `vX.Y.Z` to AWS ECR and `X.Y.Z` to Docker Hub |
+
+Jobs that build images or update feeders wait for maintainer approval. ECR tags are immutable, so re-running a job skips images that already exist.
 
 ## Contribution Guidelines
 
