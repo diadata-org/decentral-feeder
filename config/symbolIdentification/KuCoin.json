@@ -246,6 +246,13 @@
             "Decimals": 8
         },
         {
+            "Symbol": "KAS",
+            "Exchange": "KuCoin",
+            "Blockchain": "Kaspa",
+            "Address": "0x0000000000000000000000000000000000000000",
+            "Decimals": 8
+        },
+        {
             "Symbol": "KCS",
             "Exchange": "KuCoin",
             "Blockchain": "Ethereum",
@@ -488,6 +495,13 @@
             "Exchange": "KuCoin",
             "Blockchain": "Somnia",
             "Address": "0x0000000000000000000000000000000000000000",
+            "Decimals": 18
+        },
+        {
+            "Symbol": "SPA",
+            "Exchange": "KuCoin",
+            "Blockchain": "Ethereum",
+            "Address": "0xB4A3B0Faf0Ab53df58001804DdA5Bfc6a3D59008",
             "Decimals": 18
         },
         {

@@ -285,6 +285,10 @@
             "WatchDogDelay": 600
         },
         {
+            "Pair": "SPA-USD",
+            "WatchDogDelay": 2400
+        },
+        {
             "Pair": "SPX-USD",
             "WatchDogDelay": 1800
         },
