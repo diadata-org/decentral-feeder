@@ -19,6 +19,7 @@ jobs:
       packages: write
       deployments: write
       id-token: write  # OIDC: assume the ECR push role
+    environment: lumina-infra-release
     steps:
       # Checkout the repository
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
