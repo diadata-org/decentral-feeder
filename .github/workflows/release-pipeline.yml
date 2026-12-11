@@ -94,8 +94,6 @@ jobs:
             diadata/decentralized-feeder:scraper-${{ env.SEMVER_TAG }}
             ${{ !contains(env.SEMVER_TAG, '-') && 'diadata/decentralized-feeder:latest' || '' }}
             ${{ !contains(env.SEMVER_TAG, '-') && 'diadata/decentralized-feeder:scraper-latest' || '' }}
-          cache-from: type=registry,ref=diadata/decentralized-feeder:buildcache
-          cache-to: type=registry,ref=diadata/decentralized-feeder:buildcache,mode=min
 
       # Logout and cleanup
       - name: Logout and cleanup
